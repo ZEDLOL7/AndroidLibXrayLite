@@ -49,8 +49,23 @@ jobs:
 
       - name: Build libv2ray.aar
         run: |
-          gomobile bind -v -androidapi 21 -ldflags="-s -w" \
+          # 16 KB page size (Google Play, Android 15+): every LOAD segment of
+          # libgojni.so must be 16384-aligned; NDK r27 still defaults to 4 KB.
+          gomobile bind -v -androidapi 21 \
+            -ldflags="-s -w -extldflags=-Wl,-z,max-page-size=16384,-z,common-page-size=16384" \
             -target=android -o libv2ray.aar .
+
+      - name: Verify 16 KB alignment
+        run: |
+          mkdir -p chk && unzip -o -q libv2ray.aar 'jni/*' -d chk
+          rc=0
+          for so in chk/jni/arm64-v8a/*.so chk/jni/x86_64/*.so; do
+            for a in $(readelf -lW "$so" | awk '/LOAD/{print $NF}'); do
+              if [ $((a)) -lt 16384 ]; then echo "BAD $so align=$a"; rc=1; fi
+            done
+          done
+          readelf -lW chk/jni/arm64-v8a/libgojni.so | grep LOAD
+          exit $rc
 
       - name: Compute SHA256
         run: sha256sum libv2ray.aar > libv2ray.aar.sha256
