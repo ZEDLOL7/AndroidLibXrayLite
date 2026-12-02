@@ -31,6 +31,9 @@ jobs:
 
       - name: Setup Android SDK + NDK
         uses: android-actions/setup-android@v3
+        with:
+          # the default list still names the removed `tools` package → sdkmanager exit 1
+          packages: platform-tools
 
       - name: Install Android NDK r27
         run: |
